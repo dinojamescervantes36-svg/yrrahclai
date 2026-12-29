@@ -134,6 +134,9 @@
   max-height: 60vh;
   border-radius: var(--radius-sm);
   object-fit: contain;
+}
+
+.surprise {
   cursor: pointer;
 }
 

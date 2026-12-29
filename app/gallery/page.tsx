@@ -248,15 +248,18 @@ export default function GalleryPage() {
                     alt={captionOf(selected)}
                     width={600}
                     height={600}
-                    className={styles.frameImage}
-                    onClick={() => router.push("/flower")}
+                    // Only the flower that ships with the app hides a surprise.
+                    className={`${styles.frameImage} ${path === BUILT_IN.id ? styles.surprise : ""}`}
+                    onClick={path === BUILT_IN.id ? () => router.push("/flower") : undefined}
                     unoptimized
                   />
                 ))}
-                <p className={styles.frameHint}>
-                  <HeartOutlineIcon size={12} style={{ verticalAlign: "-1px", marginRight: 4 }} />
-                  Tap a photo for a little surprise
-                </p>
+                {selected.id === BUILT_IN.id && (
+                  <p className={styles.frameHint}>
+                    <HeartOutlineIcon size={12} style={{ verticalAlign: "-1px", marginRight: 4 }} />
+                    Tap the photo for a little surprise
+                  </p>
+                )}
                 <Button variant="secondary" fullWidth icon={null} onClick={() => setEditing(true)}>
                   Edit details
                 </Button>
