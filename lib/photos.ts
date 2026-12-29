@@ -26,12 +26,20 @@ async function compress(file: File): Promise<Blob> {
   return blob;
 }
 
+/**
+ * A random id that is hard to guess. Not crypto.randomUUID(): that only exists
+ * on https and localhost, not when a phone opens the app by the PC's address.
+ */
+export function newId(): string {
+  return crypto.getRandomValues(new Uint32Array(4)).join("");
+}
+
 /** Uploads one picked photo and returns its file name in the bucket. */
 export async function uploadPhoto(file: File): Promise<string> {
   const blob = await compress(file);
   const ext = blob.type === "image/webp" ? "webp" : "jpg";
   // Time first so names sort by upload date; random so links can't be guessed.
-  const path = `${Date.now()}-${crypto.getRandomValues(new Uint32Array(4)).join("")}.${ext}`;
+  const path = `${Date.now()}-${newId()}.${ext}`;
   const { error } = await getSupabaseClient()
     .storage.from(BUCKET)
     .upload(path, blob, { contentType: blob.type, cacheControl: "31536000" });

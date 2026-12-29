@@ -10,12 +10,14 @@ import type { MemoryDetails } from "@/lib/photos";
 export default function MemoryForm({
   initial,
   submitLabel,
+  busyLabel = "Saving...",
   busy,
   onSubmit,
   onCancel,
 }: {
   initial: MemoryDetails;
   submitLabel: string;
+  busyLabel?: string;
   busy: boolean;
   onSubmit: (details: MemoryDetails) => void;
   onCancel: () => void;
@@ -56,7 +58,7 @@ export default function MemoryForm({
         rows={3}
       />
       <Button type="submit" fullWidth icon={null} disabled={busy}>
-        {busy ? "Saving..." : submitLabel}
+        {busy ? busyLabel : submitLabel}
       </Button>
       <Button type="button" variant="text" icon={null} disabled={busy} onClick={onCancel}>
         Cancel

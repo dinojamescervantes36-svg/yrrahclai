@@ -248,3 +248,179 @@
   justify-content: center;
   gap: 6px;
 }
+
+/* Long titles must not run under the close button. */
+.frame .frameCaption {
+  padding: 0 30px;
+  overflow-wrap: anywhere;
+}
+
+/* Spans the frame's full width, so neighbours run off its edges. */
+.carousel {
+  align-self: stretch;
+  margin: 0 -18px;
+}
+
+/* The side padding lets the first and last photo reach the middle too. */
+.track {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  padding: 0 14%;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.slide {
+  flex: 0 0 100%;
+  aspect-ratio: 3 / 4;
+  max-height: 56vh;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--surface-mint);
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  transform: scale(0.88);
+  opacity: 0.45;
+  transition: transform 0.25s var(--ease), opacity 0.25s var(--ease);
+}
+
+.current {
+  transform: none;
+  opacity: 1;
+}
+
+/* Whole photo, never cropped; phone portraits fill the card exactly. */
+.slideImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.indicator {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.dots {
+  display: flex;
+  gap: 4px;
+}
+
+.dot {
+  width: 14px;
+  height: 4px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+}
+
+.dot[aria-current="true"] {
+  background: var(--c-green);
+}
+
+.position {
+  padding: 3px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-mint);
+  font-size: var(--fs-caption);
+}
+
+/* A visible scrollbar squares off the right-hand corners; it still scrolls. */
+.frame {
+  scrollbar-width: none;
+}
+
+.frame::-webkit-scrollbar {
+  display: none;
+}
+
+/* Shrinks to the photo, with room around it for the corner handles. */
+.cropStage {
+  position: relative;
+  max-width: calc(100% - 24px);
+  margin: 12px;
+  line-height: 0;
+  user-select: none;
+}
+
+.cropStage img {
+  max-width: 100%;
+  /* What is left of the dialog after its buttons, so Cancel stays on screen. */
+  max-height: max(130px, min(40vh, 85vh - 300px));
+  pointer-events: none;
+}
+
+.cropStage::after {
+  content: "";
+}
+
+.cropBox {
+  position: absolute;
+  border: 2px solid var(--c-white);
+  outline: 1px solid var(--c-dark-green);
+  background: rgba(255, 255, 255, 0.08);
+  cursor: move;
+  /* Dragging moves the box instead of scrolling the page. */
+  touch-action: none;
+}
+
+.handle {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  cursor: pointer;
+}
+
+/* The visible dot is smaller than the area a finger can grab. */
+.handle::after {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 2px solid var(--c-white);
+  border-radius: 50%;
+  background: var(--c-green);
+}
+
+.shapes {
+  display: flex;
+  gap: 6px;
+}
+
+.shape {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--c-white);
+  font-size: var(--fs-body2);
+}
+
+.shape[aria-pressed="true"] {
+  border-color: var(--c-green);
+  background: var(--surface-mint);
+  font-weight: 600;
+}
+
+.thumbButton {
+  padding: 0;
+  border: none;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+}

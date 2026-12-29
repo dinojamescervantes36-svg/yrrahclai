@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import styles from "./gallery.module.css";
 import MemoryForm from "./MemoryForm";
+import Carousel from "./Carousel";
+import Cropper from "./Cropper";
 import Header from "../components/Header";
 import BottomNav from "../components/BottomNav";
 import Toast from "../components/Toast";
@@ -17,6 +19,7 @@ import {
   deletePhotos,
   fetchMemories,
   listPhotos,
+  newId,
   photoUrl,
   saveMemory,
   uploadPhoto,
@@ -58,6 +61,10 @@ export default function GalleryPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** The photo being cropped: a new pick, or one already in the open memory. */
+  const [cropping, setCropping] = useState<{ src: string; pick?: number; path?: string } | null>(null);
+  /** How many of the picked photos are being worked on, e.g. "2 of 6". */
+  const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
 
   const load = useCallback(() => {
@@ -115,22 +122,85 @@ export default function GalleryPage() {
     setPicked(null);
   };
 
+  /** Downloads a saved photo first, so the canvas is allowed to read it. */
+  const cropSaved = async (path: string) => {
+    setError("");
+    try {
+      const response = await fetch(photoUrl(path));
+      if (!response.ok) throw new Error();
+      setCropping({ src: URL.createObjectURL(await response.blob()), path });
+    } catch {
+      setError("Couldn't open that photo. Please try again.");
+    }
+  };
+
+  const closeCropper = () => {
+    // A new pick's link is still used by its thumbnail.
+    if (cropping?.path) URL.revokeObjectURL(cropping.src);
+    setCropping(null);
+  };
+
+  const handleCropped = async (file: File) => {
+    if (!cropping || busy) return;
+    if (cropping.pick !== undefined && picked) {
+      const files = [...picked.files];
+      const previews = [...picked.previews];
+      // Keep the original date, which pre-fills the form.
+      files[cropping.pick] = new File([file], file.name, {
+        type: file.type,
+        lastModified: files[cropping.pick].lastModified,
+      });
+      URL.revokeObjectURL(previews[cropping.pick]);
+      previews[cropping.pick] = URL.createObjectURL(file);
+      setPicked({ files, previews });
+      setCropping(null);
+      return;
+    }
+    if (!selected || !cropping.path) return;
+    const old = cropping.path;
+    setBusy(true);
+    setError("");
+    try {
+      const path = await uploadPhoto(file);
+      try {
+        await saveMemory({ ...selected, photos: selected.photos.map((p) => (p === old ? path : p)) });
+      } catch (saveError) {
+        await deletePhotos([path]).catch(() => {});
+        throw saveError;
+      }
+      // The memory no longer uses it; if this fails it only shows as a spare card.
+      await deletePhotos([old]).catch(() => {});
+      closeCropper();
+      load();
+    } catch {
+      setError("Couldn't save the cropped photo. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleUpload = async (details: MemoryDetails) => {
     if (!picked || !account || busy) return;
     setBusy(true);
     setError("");
-    const uploaded: string[] = [];
+    const memory: Memory = { ...details, id: newId(), uploadedBy: account, photos: [] };
     try {
-      for (const file of picked.files) uploaded.push(await uploadPhoto(file));
-      await saveMemory({ ...details, id: crypto.randomUUID(), uploadedBy: account, photos: uploaded });
+      for (const [i, file] of picked.files.entries()) {
+        setProgress(`${i + 1} of ${picked.files.length}`);
+        memory.photos.push(await uploadPhoto(file));
+        // Saved after every photo, so closing the page halfway still leaves
+        // them together on one card.
+        await saveMemory(memory);
+      }
       discardPicked();
       load();
     } catch {
       // Don't leave half an upload behind.
-      await deletePhotos(uploaded).catch(() => {});
+      await deleteMemory(memory).catch(() => {});
       setError("Couldn't upload that. Please try again.");
     } finally {
       setBusy(false);
+      setProgress("");
     }
   };
 
@@ -205,13 +275,24 @@ export default function GalleryPage() {
           <div className={styles.frame}>
             <p className={styles.frameCaption}>New memory</p>
             <div className={styles.thumbs}>
-              {picked.previews.map((url) => (
-                <Image key={url} src={url} alt="" width={96} height={96} className={styles.thumb} unoptimized />
+              {picked.previews.map((url, i) => (
+                <button
+                  key={url}
+                  type="button"
+                  className={styles.thumbButton}
+                  aria-label={`Crop photo ${i + 1}`}
+                  disabled={busy}
+                  onClick={() => setCropping({ src: url, pick: i })}
+                >
+                  <Image src={url} alt="" width={96} height={96} className={styles.thumb} unoptimized />
+                  Crop
+                </button>
               ))}
             </div>
             <MemoryForm
               initial={{ title: "", takenOn: toIsoDate(picked.files[0].lastModified), note: "" }}
               submitLabel="Upload"
+              busyLabel={progress ? `Uploading ${progress}...` : undefined}
               busy={busy}
               onSubmit={handleUpload}
               onCancel={discardPicked}
@@ -227,6 +308,24 @@ export default function GalleryPage() {
               <CloseIcon size={16} />
             </button>
             {editing ? (
+              <>
+                <div className={styles.thumbs}>
+                  {selected.photos
+                    // The flower that ships with the app isn't an upload.
+                    .filter((path) => path !== BUILT_IN.id)
+                    .map((path, i) => (
+                      <button
+                        key={path}
+                        type="button"
+                        className={styles.thumbButton}
+                        aria-label={`Crop photo ${i + 1}`}
+                        onClick={() => cropSaved(path)}
+                      >
+                        <Image src={photoUrl(path)} alt="" width={72} height={72} className={styles.thumb} unoptimized />
+                        Crop
+                      </button>
+                    ))}
+                </div>
               <MemoryForm
                 initial={{ title: selected.title, takenOn: selected.takenOn, note: selected.note }}
                 submitLabel="Save"
@@ -234,6 +333,7 @@ export default function GalleryPage() {
                 onSubmit={handleSave}
                 onCancel={() => setEditing(false)}
               />
+              </>
             ) : (
               <>
                 <p className={styles.frameCaption}>{captionOf(selected)}</p>
@@ -241,19 +341,14 @@ export default function GalleryPage() {
                   <p className={styles.frameHint}>Uploaded by {firstName(selected.uploadedBy)}</p>
                 )}
                 {selected.note && <p className={styles.frameNote}>{selected.note}</p>}
-                {selected.photos.map((path) => (
-                  <Image
-                    key={path}
-                    src={photoUrl(path)}
-                    alt={captionOf(selected)}
-                    width={600}
-                    height={600}
-                    // Only the flower that ships with the app hides a surprise.
-                    className={`${styles.frameImage} ${path === BUILT_IN.id ? styles.surprise : ""}`}
-                    onClick={path === BUILT_IN.id ? () => router.push("/flower") : undefined}
-                    unoptimized
-                  />
-                ))}
+                <Carousel
+                  // A fresh carousel for each memory, so it starts at the first photo.
+                  key={selected.id}
+                  images={selected.photos.map(photoUrl)}
+                  alt={captionOf(selected)}
+                  // Only the flower that ships with the app hides a surprise.
+                  onImageClick={selected.id === BUILT_IN.id ? () => router.push("/flower") : undefined}
+                />
                 {selected.id === BUILT_IN.id && (
                   <p className={styles.frameHint}>
                     <HeartOutlineIcon size={12} style={{ verticalAlign: "-1px", marginRight: 4 }} />
@@ -272,6 +367,16 @@ export default function GalleryPage() {
             )}
           </div>
         </div>
+      )}
+
+      {cropping && (
+        <Cropper
+          src={cropping.src}
+          confirmLabel={cropping.path ? "Replace photo" : "Use this crop"}
+          busy={busy}
+          onDone={handleCropped}
+          onCancel={closeCropper}
+        />
       )}
 
       <BottomNav />

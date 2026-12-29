@@ -6,7 +6,8 @@
 }
 
 .stage {
-  height: 360px;
+  /* Shorter on small phones so the whole keyboard stays on screen. */
+  height: clamp(220px, 42vh, 360px);
   flex-shrink: 0;
   padding: 8px;
   border-radius: var(--radius-lg);
