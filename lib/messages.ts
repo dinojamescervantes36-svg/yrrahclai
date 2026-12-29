@@ -7,6 +7,10 @@ type Row = {
   sender: string;
   recipient: string;
   body: string;
+  bouquet?: string | null;
+  ribbon?: Message["ribbon"];
+  ribbon_style?: Message["ribbonStyle"];
+  wrapping?: Message["wrapping"];
   read: boolean;
   created_at: string;
   sender_label: string | null;
@@ -21,6 +25,10 @@ function toUiMessage(row: Row, me: Account): Message {
     toLabel: row.recipient_label,
     fromLabel: row.sender_label,
     text: row.body,
+    bouquet: row.bouquet ?? null,
+    ribbon: row.ribbon ?? null,
+    ribbonStyle: row.ribbon_style ?? null,
+    wrapping: row.wrapping ?? null,
     createdAt: new Date(row.created_at).getTime(),
     direction: row.sender === me ? "sent" : "received",
     read: row.read,
@@ -53,7 +61,7 @@ export async function sendMessage(
   me: Account,
   recipient: Account,
   text: string,
-  labels?: { fromLabel?: string; toLabel?: string }
+  extras?: { fromLabel?: string; toLabel?: string; bouquet?: string; ribbon?: Message["ribbon"]; ribbonStyle?: Message["ribbonStyle"]; wrapping?: Message["wrapping"] }
 ): Promise<Message> {
   const supabase = getSupabaseClient();
   const { data, error } = await supabase
@@ -62,8 +70,13 @@ export async function sendMessage(
       sender: me,
       recipient,
       body: text.trim(),
-      sender_label: labels?.fromLabel?.trim() || null,
-      recipient_label: labels?.toLabel?.trim() || null,
+      sender_label: extras?.fromLabel?.trim() || null,
+      recipient_label: extras?.toLabel?.trim() || null,
+      // Only sent for bouquets, so plain messages don't depend on the column.
+      ...(extras?.bouquet && { bouquet: extras.bouquet }),
+      ...(extras?.wrapping && { wrapping: extras.wrapping }),
+      ...(extras?.ribbon && { ribbon: extras.ribbon }),
+      ...(extras?.ribbon && extras.ribbonStyle && { ribbon_style: extras.ribbonStyle }),
     })
     .select("*")
     .single();

@@ -6,6 +6,7 @@ import styles from "./detail.module.css";
 import Header from "../../components/Header";
 import Button from "../../components/Button";
 import QuoteCard from "../../components/QuoteCard";
+import Bouquet from "../../components/Bouquet";
 import Textarea from "../../components/Textarea";
 import Toast from "../../components/Toast";
 import { SendIcon } from "../../components/icons";
@@ -28,6 +29,7 @@ export default function MessageDetailPage() {
   const [replySending, setReplySending] = useState(false);
   const [replySent, setReplySent] = useState(false);
   const [error, setError] = useState("");
+  const [revealed, setRevealed] = useState(false);
 
   useEffect(() => {
     if (!account) return;
@@ -102,6 +104,16 @@ export default function MessageDetailPage() {
     <div className="app-shell">
       <Header variant="back" />
       <main className={`app-scroll ${styles.body}`}>
+        {message.bouquet && (
+          <div style={{ marginBottom: 16, textAlign: "center" }}>
+            <div style={{ height: 380, borderRadius: "var(--radius-lg)", background: "#e4ddf6" }}>
+              <Bouquet letters={message.bouquet} ribbon={message.ribbon} ribbonStyle={message.ribbonStyle} wrapping={message.wrapping} />
+            </div>
+            <Button variant="text" icon={null} onClick={() => setRevealed((v) => !v)}>
+              {revealed ? message.bouquet : "Reveal the hidden word"}
+            </Button>
+          </div>
+        )}
         <QuoteCard
           eyebrow={isReceived ? (message.toLabel || "A message for you") : `Sent to ${recipientDisplay}`}
           text={message.text}

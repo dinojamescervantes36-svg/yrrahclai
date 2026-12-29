@@ -7,6 +7,7 @@ import { useSession } from "./SessionProvider";
 import {
   CloseIcon,
   GalleryIcon,
+  HeartOutlineIcon,
   HomeIcon,
   InfoIcon,
   LockIcon,
@@ -19,6 +20,7 @@ import {
 const LINKS = [
   { label: "Home", href: "/", icon: HomeIcon },
   { label: "Write a message", href: "/write", icon: WriteIcon },
+  { label: "Make a bouquet", href: "/bouquet", icon: HeartOutlineIcon },
   { label: "My messages", href: "/messages", icon: MailIcon },
   { label: "Gallery", href: "/gallery", icon: GalleryIcon },
   { label: "How it works", href: "/about#how-it-works", icon: InfoIcon },

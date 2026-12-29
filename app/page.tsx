@@ -53,6 +53,9 @@ export default function HomePage() {
           <Button fullWidth onClick={() => router.push("/write")}>
             Send a message
           </Button>
+          <Button variant="secondary" fullWidth onClick={() => router.push("/bouquet")}>
+            Make a bouquet
+          </Button>
           <div className={styles.badges}>
             <span className={styles.badge}>
               <span className={styles.badgeIcon}>

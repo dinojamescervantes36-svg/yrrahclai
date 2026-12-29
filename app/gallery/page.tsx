@@ -1,18 +1,18 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import styles from "./gallery.module.css";
 import Header from "../components/Header";
 import BottomNav from "../components/BottomNav";
-import EmptyState from "../components/EmptyState";
-import EnvelopeArt from "../components/EnvelopeArt";
+import Toast from "../components/Toast";
 import { CloseIcon, HeartOutlineIcon } from "../components/icons";
+import { deletePhoto, listPhotos, uploadPhoto, type Photo } from "@/lib/photos";
 
 /**
- * Hardcoded gallery data — drop an image in /public and add an entry
- * here. `rotate` gives each card its slight scrapbook tilt.
+ * Photos that ship with the app. Uploaded ones are listed from Supabase.
+ * `rotate` gives each card its slight scrapbook tilt.
  */
 const GALLERY_ITEMS = [
   {
@@ -23,11 +23,70 @@ const GALLERY_ITEMS = [
   },
 ];
 
-type GalleryItem = (typeof GALLERY_ITEMS)[number];
+type GalleryItem = {
+  id: number | string;
+  src: string;
+  caption: string;
+  rotate: number;
+  /** Set for uploaded photos, which can be deleted. */
+  path?: string;
+};
 
 export default function GalleryPage() {
   const router = useRouter();
   const [selected, setSelected] = useState<GalleryItem | null>(null);
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+
+  const load = useCallback(() => {
+    listPhotos()
+      .then(setPhotos)
+      .catch(() => setError("Couldn't load your photos."));
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const handleUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setError("");
+    try {
+      await uploadPhoto(file);
+      load();
+    } catch {
+      setError("Couldn't upload that photo. Please try another one.");
+    } finally {
+      setUploading(false);
+      input.value = "";
+    }
+  };
+
+  const handleDelete = async (path: string) => {
+    if (!window.confirm("Delete this photo for both of you?")) return;
+    try {
+      await deletePhoto(path);
+      setSelected(null);
+      load();
+    } catch {
+      setError("Couldn't delete that photo. Please try again.");
+    }
+  };
+
+  const items: GalleryItem[] = [
+    ...photos.map((photo, i) => ({
+      id: photo.path,
+      path: photo.path,
+      src: photo.url,
+      caption: new Date(photo.createdAt).toLocaleDateString("en-GB").replaceAll("/", "."),
+      rotate: i % 2 ? 2 : -2,
+    })),
+    ...GALLERY_ITEMS,
+  ];
 
   return (
     <div className="app-shell">
@@ -43,15 +102,13 @@ export default function GalleryPage() {
           </p>
         </div>
 
-        {GALLERY_ITEMS.length === 0 ? (
-          <EmptyState
-            art={<EnvelopeArt size={140} />}
-            title="No photos yet"
-            description="Little moments will show up here once they're added."
-          />
-        ) : (
+        <label style={{ display: "block", textAlign: "center", marginBottom: 22, fontWeight: 600, cursor: "pointer" }}>
+          {uploading ? "Uploading..." : "＋ Add a photo"}
+          <input type="file" accept="image/*" hidden disabled={uploading} onChange={handleUpload} />
+        </label>
+
           <div className={styles.grid}>
-            {GALLERY_ITEMS.map((item) => (
+            {items.map((item) => (
               <button
                 type="button"
                 key={item.id}
@@ -62,13 +119,12 @@ export default function GalleryPage() {
               >
                 <span className={styles.tape} aria-hidden="true" />
                 <span className={styles.photo}>
-                  <Image src={item.src} alt={item.caption} width={300} height={300} />
+                  <Image src={item.src} alt={item.caption} width={300} height={300} unoptimized={!!item.path} />
                 </span>
                 <span className={styles.caption}>{item.caption}</span>
               </button>
             ))}
           </div>
-        )}
       </main>
 
       {selected && (
@@ -90,17 +146,24 @@ export default function GalleryPage() {
               className={styles.frameImage}
               onClick={() => router.push("/flower")}
               priority
+              unoptimized={!!selected.path}
             />
             <p className={styles.frameCaption}>{selected.caption}</p>
             <p className={styles.frameHint}>
               <HeartOutlineIcon size={12} style={{ verticalAlign: "-1px", marginRight: 4 }} />
               Tap the photo for a little surprise
             </p>
+            {selected.path && (
+              <button type="button" className={styles.frameHint} style={{ border: "none", background: "none" }} onClick={() => handleDelete(selected.path!)}>
+                Delete photo
+              </button>
+            )}
           </div>
         </div>
       )}
 
       <BottomNav />
+      {error && <Toast type="error" message={error} onClose={() => setError("")} />}
     </div>
   );
 }
